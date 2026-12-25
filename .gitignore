@@ -1,0 +1,21 @@
+# Build & Gradle
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local config & Android Studio
+local.properties
+*.iml
+.idea/
+.DS_Store
+
+# Secretos y llaves de firma (NUNCA subir al repositorio)
+keystore.properties
+*.jks
+*.keystore
+*.p12
+release-keystore-base64.txt
+dist/

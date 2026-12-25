@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Dynamic Island Pill -->
+    <path
+        android:fillColor="#020409"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="2.5"
+        android:pathData="M24,42 L84,42 A12,12 0 0,1 84,66 L24,66 A12,12 0 0,1 24,42 Z" />
+    <!-- Camera lens dot -->
+    <path
+        android:fillColor="#1E293B"
+        android:pathData="M34,54m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M34,54m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0" />
+    <!-- Gemini Sparkle -->
+    <path
+        android:fillColor="#A78BFA"
+        android:pathData="M71,46 L73.2,51.8 L79,54 L73.2,56.2 L71,62 L68.8,56.2 L63,54 L68.8,51.8 Z" />
+    <!-- Mini check bar -->
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M45,52 L57,52 A2,2 0 0,1 57,56 L45,56 A2,2 0 0,1 45,52 Z" />
+</vector>
