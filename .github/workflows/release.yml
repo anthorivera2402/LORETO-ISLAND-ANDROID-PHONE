@@ -60,12 +60,22 @@ jobs:
         shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [[ -z "${KEYSTORE_BASE64}" ]]; then
-            echo "::error::Falta el secret KEYSTORE_BASE64 en GitHub. Ejecuta scripts/generate-release-keystore.ps1 y configura los 4 Secrets en Settings > Secrets and variables > Actions."
+          MISSING=0
+          for VAR in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!VAR}" ]]; then
+              echo "::error::Falta el secret ${VAR} en GitHub (Settings > Secrets and variables > Actions > Repository secrets)."
+              MISSING=1
+            fi
+          done
+          if [[ "${MISSING}" -eq 1 ]]; then
             exit 1
           fi
-          echo "${KEYSTORE_BASE64}" | base64 --decode > release-keystore.jks
+          printf '%s' "${KEYSTORE_BASE64}" | tr -d ' \n\r\t"' | base64 --decode > release-keystore.jks
+          ls -lh release-keystore.jks
 
       - name: Compilar APK Release firmado (R8 + SHA-256)
         shell: bash
