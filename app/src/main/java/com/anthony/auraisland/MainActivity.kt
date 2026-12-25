@@ -342,9 +342,13 @@ private fun AuraIslandRootApp(
                                 onToggleForceExpanded = viewModel::setForceExpandedPreview,
                                 onTestNotification = viewModel::triggerTestNotification,
                                 onTestReminder = viewModel::triggerTestReminder,
-                                onUpdateCalibration = { x, y, cw, ch, ew, eh ->
-                                    viewModel.updateCalibration(x, y, cw, ch, ew, eh)
+                                onDemoDelivery = viewModel::triggerDemoDelivery,
+                                onDemoTimer = viewModel::triggerDemoTimer,
+                                onDemoMusic = viewModel::triggerDemoMusic,
+                                onUpdateCalibration = { x, y, cw, ch, ew, eh, gap ->
+                                    viewModel.updateCalibration(x, y, cw, ch, ew, eh, gap)
                                 },
+                                onToggleKeylineTint = viewModel::setShowKeylineTint,
                                 onSetAutoCollapse = viewModel::setAutoCollapseSeconds,
                                 onResetCalibration = viewModel::resetCalibration
                             )

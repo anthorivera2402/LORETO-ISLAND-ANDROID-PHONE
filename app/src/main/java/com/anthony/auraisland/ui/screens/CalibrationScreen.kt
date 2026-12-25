@@ -76,14 +76,19 @@ fun CalibrationScreen(
     onToggleForceExpanded: (Boolean) -> Unit,
     onTestNotification: () -> Unit,
     onTestReminder: () -> Unit,
+    onDemoDelivery: () -> Unit,
+    onDemoTimer: () -> Unit,
+    onDemoMusic: () -> Unit,
     onUpdateCalibration: (
         offsetX: Float?,
         offsetY: Float?,
         collapsedW: Float?,
         collapsedH: Float?,
         expandedW: Float?,
-        expandedH: Float?
+        expandedH: Float?,
+        cameraGap: Float?
     ) -> Unit,
+    onToggleKeylineTint: (Boolean) -> Unit,
     onSetAutoCollapse: (Int) -> Unit,
     onResetCalibration: () -> Unit
 ) {
@@ -183,6 +188,41 @@ fun CalibrationScreen(
                             Icon(Icons.Rounded.Alarm, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Probar Alarma", fontSize = 12.sp)
+                        }
+                    }
+
+                    Text(
+                        text = "Simulador 3 Live Activities simultáneas (iPhone 18 Pro)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = AuraColors.Cyan
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onDemoDelivery,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+                        ) {
+                            Text("1. Delivery", fontSize = 11.5.sp)
+                        }
+                        OutlinedButton(
+                            onClick = onDemoTimer,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+                        ) {
+                            Text("2. Timer", fontSize = 11.5.sp)
+                        }
+                        OutlinedButton(
+                            onClick = onDemoMusic,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+                        ) {
+                            Text("3. Música", fontSize = 11.5.sp)
                         }
                     }
                 }
@@ -461,7 +501,7 @@ fun CalibrationScreen(
                         value = settings.offsetXDp,
                         valueRange = -100f..100f,
                         unit = "dp",
-                        onValueChange = { onUpdateCalibration(it, null, null, null, null, null) }
+                        onValueChange = { onUpdateCalibration(it, null, null, null, null, null, null) }
                     )
 
                     CalibrationSlider(
@@ -469,8 +509,32 @@ fun CalibrationScreen(
                         value = settings.offsetYDp,
                         valueRange = -20f..80f,
                         unit = "dp",
-                        onValueChange = { onUpdateCalibration(null, it, null, null, null, null) }
+                        onValueChange = { onUpdateCalibration(null, it, null, null, null, null, null) }
                     )
+
+                    CalibrationSlider(
+                        label = "Ancho central de cámara (Punch-hole)",
+                        value = settings.cameraGapDp,
+                        valueRange = 24f..72f,
+                        unit = "dp",
+                        onValueChange = { onUpdateCalibration(null, null, null, null, null, null, it) }
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Borde iluminado dinámico (keylineTint)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = settings.showKeylineTint,
+                            onCheckedChange = onToggleKeylineTint
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -484,7 +548,7 @@ fun CalibrationScreen(
                         value = settings.collapsedWidthDp,
                         valueRange = 80f..220f,
                         unit = "dp",
-                        onValueChange = { onUpdateCalibration(null, null, it, null, null, null) }
+                        onValueChange = { onUpdateCalibration(null, null, it, null, null, null, null) }
                     )
 
                     CalibrationSlider(
@@ -492,12 +556,12 @@ fun CalibrationScreen(
                         value = settings.collapsedHeightDp,
                         valueRange = 24f..56f,
                         unit = "dp",
-                        onValueChange = { onUpdateCalibration(null, null, null, it, null, null) }
+                        onValueChange = { onUpdateCalibration(null, null, null, it, null, null, null) }
                     )
 
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Estado Expandido (Alertas y Resumen)",
+                        text = "Estado Expandido (Alertas y Live Activities)",
                         style = MaterialTheme.typography.labelMedium,
                         color = AuraColors.Violet
                     )
@@ -507,7 +571,7 @@ fun CalibrationScreen(
                         value = settings.expandedWidthDp,
                         valueRange = 260f..390f,
                         unit = "dp",
-                        onValueChange = { onUpdateCalibration(null, null, null, null, it, null) }
+                        onValueChange = { onUpdateCalibration(null, null, null, null, it, null, null) }
                     )
 
                     CalibrationSlider(
@@ -515,7 +579,7 @@ fun CalibrationScreen(
                         value = settings.expandedHeightDp,
                         valueRange = 110f..230f,
                         unit = "dp",
-                        onValueChange = { onUpdateCalibration(null, null, null, null, null, it) }
+                        onValueChange = { onUpdateCalibration(null, null, null, null, null, it, null) }
                     )
 
                     CalibrationSlider(

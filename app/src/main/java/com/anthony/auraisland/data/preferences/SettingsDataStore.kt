@@ -26,6 +26,8 @@ class SettingsDataStore(private val context: Context) {
         val COLLAPSED_H = floatPreferencesKey("island_collapsed_h_dp")
         val EXPANDED_W = floatPreferencesKey("island_expanded_w_dp")
         val EXPANDED_H = floatPreferencesKey("island_expanded_h_dp")
+        val CAMERA_GAP = floatPreferencesKey("island_camera_gap_dp")
+        val KEYLINE_TINT = booleanPreferencesKey("island_show_keyline_tint")
         val ISLAND_ENABLED = booleanPreferencesKey("island_service_enabled")
         val AUTO_COLLAPSE_SEC = intPreferencesKey("island_auto_collapse_sec")
         val THEME_MODE = stringPreferencesKey("app_theme_mode")
@@ -44,6 +46,8 @@ class SettingsDataStore(private val context: Context) {
             collapsedHeightDp = prefs[Keys.COLLAPSED_H] ?: defaults.collapsedHeightDp,
             expandedWidthDp = prefs[Keys.EXPANDED_W] ?: defaults.expandedWidthDp,
             expandedHeightDp = prefs[Keys.EXPANDED_H] ?: defaults.expandedHeightDp,
+            cameraGapDp = prefs[Keys.CAMERA_GAP] ?: defaults.cameraGapDp,
+            showKeylineTint = prefs[Keys.KEYLINE_TINT] ?: defaults.showKeylineTint,
             isIslandEnabled = prefs[Keys.ISLAND_ENABLED] ?: false,
             autoCollapseSeconds = prefs[Keys.AUTO_COLLAPSE_SEC] ?: 6,
             themeMode = AppThemeMode.fromName(prefs[Keys.THEME_MODE]),
@@ -61,7 +65,8 @@ class SettingsDataStore(private val context: Context) {
         collapsedWidthDp: Float? = null,
         collapsedHeightDp: Float? = null,
         expandedWidthDp: Float? = null,
-        expandedHeightDp: Float? = null
+        expandedHeightDp: Float? = null,
+        cameraGapDp: Float? = null
     ) {
         context.settingsDataStore.edit { prefs ->
             offsetXDp?.let { prefs[Keys.OFFSET_X] = it.coerceIn(-120f, 120f) }
@@ -70,7 +75,12 @@ class SettingsDataStore(private val context: Context) {
             collapsedHeightDp?.let { prefs[Keys.COLLAPSED_H] = it.coerceIn(24f, 60f) }
             expandedWidthDp?.let { prefs[Keys.EXPANDED_W] = it.coerceIn(260f, 396f) }
             expandedHeightDp?.let { prefs[Keys.EXPANDED_H] = it.coerceIn(104f, 240f) }
+            cameraGapDp?.let { prefs[Keys.CAMERA_GAP] = it.coerceIn(24f, 76f) }
         }
+    }
+
+    suspend fun setShowKeylineTint(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.KEYLINE_TINT] = enabled }
     }
 
     suspend fun resetCalibration() {
@@ -81,8 +91,10 @@ class SettingsDataStore(private val context: Context) {
             collapsedWidthDp = d.collapsedWidthDp,
             collapsedHeightDp = d.collapsedHeightDp,
             expandedWidthDp = d.expandedWidthDp,
-            expandedHeightDp = d.expandedHeightDp
+            expandedHeightDp = d.expandedHeightDp,
+            cameraGapDp = d.cameraGapDp
         )
+        setShowKeylineTint(d.showKeylineTint)
     }
 
     suspend fun setIslandEnabled(enabled: Boolean) {

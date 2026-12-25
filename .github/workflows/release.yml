@@ -40,7 +40,8 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             TAG_NAME="${GITHUB_REF#refs/tags/}"
             VERSION_NAME="${TAG_NAME#v}"
-            CHANGELOG="Lanzamiento ${TAG_NAME}"
+            TAG_MSG="$(git tag -l --format='%(contents)' "${TAG_NAME}" | sed '/^[[:space:]]*$/d' | head -c 600)"
+            CHANGELOG="${TAG_MSG:-Lanzamiento ${TAG_NAME}}"
           else
             VERSION_NAME="${{ github.event.inputs.version_name }}"
             TAG_NAME="v${VERSION_NAME}"

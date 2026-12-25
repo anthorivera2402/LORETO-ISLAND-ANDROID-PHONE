@@ -15,10 +15,12 @@ enum class AppThemeMode(val labelEs: String) {
 data class IslandSettings(
     val offsetXDp: Float = 0f,
     val offsetYDp: Float = 8f,
-    val collapsedWidthDp: Float = 128f,
-    val collapsedHeightDp: Float = 34f,
-    val expandedWidthDp: Float = 348f,
-    val expandedHeightDp: Float = 152f,
+    val collapsedWidthDp: Float = 96f,
+    val collapsedHeightDp: Float = 30f,
+    val expandedWidthDp: Float = 352f,
+    val expandedHeightDp: Float = 156f,
+    val cameraGapDp: Float = 42f,
+    val showKeylineTint: Boolean = true,
     val isIslandEnabled: Boolean = false,
     val autoCollapseSeconds: Int = 6,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
@@ -37,14 +39,16 @@ data class IslandSettings(
             "gemini-2.5-flash-lite" to "Gemini 2.5 Flash-Lite (Ultra ligero)"
         )
 
-        /** Valores iniciales calibrados para cámara frontal central (POCO F4 GT / Redmi / Xiaomi) */
+        /** Valores compactos estilo iPhone 18 Pro Max calibrados para cámara frontal central (Xiaomi/POCO/Redmi) */
         val XIAOMI_DEFAULT = IslandSettings(
             offsetXDp = 0f,
             offsetYDp = 8f,
-            collapsedWidthDp = 128f,
-            collapsedHeightDp = 34f,
-            expandedWidthDp = 348f,
-            expandedHeightDp = 152f
+            collapsedWidthDp = 96f,
+            collapsedHeightDp = 30f,
+            expandedWidthDp = 352f,
+            expandedHeightDp = 156f,
+            cameraGapDp = 42f,
+            showKeylineTint = true
         )
     }
 }

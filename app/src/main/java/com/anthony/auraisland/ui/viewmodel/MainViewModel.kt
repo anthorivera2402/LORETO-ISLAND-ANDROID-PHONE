@@ -17,8 +17,11 @@ import com.anthony.auraisland.data.remote.ProposedTaskItem
 import com.anthony.auraisland.data.update.UpdateCheckResult
 import com.anthony.auraisland.data.update.UpdateDownloadResult
 import com.anthony.auraisland.data.update.UpdateManifest
+import androidx.compose.ui.graphics.Color
+import com.anthony.auraisland.island.ActivityKind
 import com.anthony.auraisland.island.IslandEvent
 import com.anthony.auraisland.island.IslandStateBus
+import com.anthony.auraisland.island.LiveActivityItem
 import com.anthony.auraisland.service.DynamicIslandService
 import com.anthony.auraisland.util.AttachmentHelper
 import com.anthony.auraisland.util.AttachmentLoadResult
@@ -336,7 +339,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         collapsedWidthDp: Float? = null,
         collapsedHeightDp: Float? = null,
         expandedWidthDp: Float? = null,
-        expandedHeightDp: Float? = null
+        expandedHeightDp: Float? = null,
+        cameraGapDp: Float? = null
     ) {
         viewModelScope.launch {
             settingsDataStore.updateCalibration(
@@ -345,8 +349,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 collapsedWidthDp = collapsedWidthDp,
                 collapsedHeightDp = collapsedHeightDp,
                 expandedWidthDp = expandedWidthDp,
-                expandedHeightDp = expandedHeightDp
+                expandedHeightDp = expandedHeightDp,
+                cameraGapDp = cameraGapDp
             )
+        }
+    }
+
+    fun setShowKeylineTint(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsDataStore.setShowKeylineTint(enabled)
         }
     }
 
@@ -616,6 +627,79 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 priority = TaskPriority.URGENT,
                 isPreview = true
             )
+        )
+    }
+
+    fun triggerDemoDelivery() {
+        if (!IslandStateBus.isServiceRunning.value) {
+            _tasksUiState.update { it.copy(snackbarMessage = "Activa primero la Dynamic Island arriba.") }
+            return
+        }
+        IslandStateBus.setForceExpandedForCalibration(false)
+        IslandStateBus.startOrUpdateActivity(
+            item = LiveActivityItem(
+                id = "demo-delivery",
+                kind = ActivityKind.DELIVERY,
+                title = "Pedido #1042",
+                status = "En camino",
+                subtitle = "Repartidor: Carlos M.",
+                badgeText = "12 min",
+                shortBadge = "12m",
+                progress = 0.65f,
+                accentColor = Color(0xFF30D158),
+                actionLabel = "Recibido",
+                isOngoing = true
+            ),
+            expandAlert = true
+        )
+    }
+
+    fun triggerDemoTimer() {
+        if (!IslandStateBus.isServiceRunning.value) {
+            _tasksUiState.update { it.copy(snackbarMessage = "Activa primero la Dynamic Island arriba.") }
+            return
+        }
+        IslandStateBus.setForceExpandedForCalibration(false)
+        IslandStateBus.startOrUpdateActivity(
+            item = LiveActivityItem(
+                id = "demo-timer",
+                kind = ActivityKind.TIMER,
+                title = "Temporizador",
+                status = "Entrenamiento HIIT",
+                subtitle = "Reloj",
+                badgeText = "04:30",
+                shortBadge = "4:30",
+                progress = 0.40f,
+                accentColor = Color(0xFFFF9F0A),
+                actionLabel = "Pausar",
+                isOngoing = true
+            ),
+            expandAlert = false
+        )
+    }
+
+    fun triggerDemoMusic() {
+        if (!IslandStateBus.isServiceRunning.value) {
+            _tasksUiState.update { it.copy(snackbarMessage = "Activa primero la Dynamic Island arriba.") }
+            return
+        }
+        IslandStateBus.setForceExpandedForCalibration(false)
+        IslandStateBus.startOrUpdateActivity(
+            item = LiveActivityItem(
+                id = "demo-music",
+                kind = ActivityKind.MUSIC,
+                title = "Modo Focus • Audio Espacial",
+                status = "Spotify",
+                subtitle = "Reproduciendo ahora",
+                badgeText = "LIVE",
+                shortBadge = "♪",
+                progress = 0.78f,
+                accentColor = Color(0xFF0A84FF),
+                actionLabel = "Abrir",
+                isPlaying = true,
+                isOngoing = true
+            ),
+            expandAlert = false
         )
     }
 

@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
+import android.media.session.MediaController
 import android.os.Build
 import android.os.IBinder
 import android.os.VibrationEffect
@@ -19,6 +20,7 @@ import android.os.VibratorManager
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.compose.runtime.collectAsState
@@ -35,9 +37,12 @@ import com.anthony.auraisland.MainActivity
 import com.anthony.auraisland.R
 import com.anthony.auraisland.data.local.TaskEntity
 import com.anthony.auraisland.data.preferences.IslandSettings
+import com.anthony.auraisland.island.ActivityKind
 import com.anthony.auraisland.island.DynamicIslandOverlayContent
-import com.anthony.auraisland.island.IslandEvent
+import com.anthony.auraisland.island.IslandMode
 import com.anthony.auraisland.island.IslandStateBus
+import com.anthony.auraisland.island.LiveActivityItem
+import com.anthony.auraisland.island.MediaControlAction
 import com.anthony.auraisland.island.OverlayLifecycleOwner
 import com.anthony.auraisland.util.DateTimeUtils
 import kotlinx.coroutines.CoroutineScope
@@ -60,7 +65,6 @@ class DynamicIslandService : Service() {
     private var overlayLifecycleOwner: OverlayLifecycleOwner? = null
     private var layoutParams: WindowManager.LayoutParams? = null
 
-    private val isExpandedFlow = MutableStateFlow(false)
     private val settingsFlow = MutableStateFlow(IslandSettings.XIAOMI_DEFAULT)
     private val pendingTasksFlow = MutableStateFlow<List<TaskEntity>>(emptyList())
 
@@ -106,46 +110,51 @@ class DynamicIslandService : Service() {
             IslandStateBus.forceExpandedForCalibration.collectLatest { forceExpanded ->
                 if (forceExpanded) {
                     autoCollapseJob?.cancel()
-                    isExpandedFlow.value = true
-                } else if (IslandStateBus.activeEvent.value is IslandEvent.None) {
-                    isExpandedFlow.value = false
+                    IslandStateBus.setMode(IslandMode.EXPANDED)
+                } else {
+                    val hasActivities = IslandStateBus.liveState.value.activities.isNotEmpty()
+                    IslandStateBus.setMode(if (hasActivities) IslandMode.COMPACT else IslandMode.IDLE)
                 }
             }
         }
 
         serviceScope.launch {
-            IslandStateBus.activeEvent.collectLatest { event ->
-                when (event) {
-                    IslandEvent.None -> {
-                        if (!IslandStateBus.forceExpandedForCalibration.value) {
-                            isExpandedFlow.value = false
+            IslandStateBus.liveState.collectLatest { live ->
+                syncOverlayVisibility()
+                if (IslandStateBus.forceExpandedForCalibration.value) return@collectLatest
+
+                val primary = live.primaryActivity
+                if (live.mode == IslandMode.EXPANDED) {
+                    when (primary?.kind) {
+                        ActivityKind.LORETO_VOICE -> autoCollapseJob?.cancel()
+                        ActivityKind.FEEDBACK -> scheduleAutoAction(3_500L) {
+                            IslandStateBus.endActivity(primary.id)
+                        }
+                        ActivityKind.TASK_REMINDER -> scheduleAutoAction(25_000L) {
+                            IslandStateBus.setMode(IslandMode.COMPACT)
+                        }
+                        ActivityKind.MESSAGE -> scheduleAutoAction(settingsFlow.value.autoCollapseSeconds * 1000L) {
+                            if (!primary.isOngoing) {
+                                IslandStateBus.endActivity(primary.id)
+                            } else {
+                                IslandStateBus.setMode(IslandMode.COMPACT)
+                            }
+                        }
+                        null -> scheduleAutoAction(7_500L) {
+                            IslandStateBus.setMode(IslandMode.IDLE)
+                        }
+                        else -> scheduleAutoAction(settingsFlow.value.autoCollapseSeconds * 1000L) {
+                            IslandStateBus.setMode(IslandMode.COMPACT)
                         }
                     }
-                    is IslandEvent.IncomingNotification -> {
-                        if (!isDeviceLocked()) {
-                            isExpandedFlow.value = true
-                            scheduleAutoCollapse(settingsFlow.value.autoCollapseSeconds * 1000L, clearEvent = true)
-                        } else {
-                            IslandStateBus.clearEvent()
-                        }
-                    }
-                    is IslandEvent.QuickFeedback -> {
-                        isExpandedFlow.value = true
-                        scheduleAutoCollapse(3500L, clearEvent = true)
-                    }
-                    is IslandEvent.TaskReminderAlert -> {
-                        isExpandedFlow.value = true
-                        scheduleAutoCollapse(25_000L, clearEvent = false)
-                    }
-                    is IslandEvent.LoretoListening -> {
-                        autoCollapseJob?.cancel()
-                        isExpandedFlow.value = true
-                    }
+                } else {
+                    autoCollapseJob?.cancel()
                 }
             }
         }
 
         attachOverlayView()
+        syncOverlayVisibility()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -195,7 +204,7 @@ class DynamicIslandService : Service() {
         val notification: Notification = NotificationCompat.Builder(this, AuraIslandApp.CHANNEL_ISLAND_SERVICE)
             .setSmallIcon(R.drawable.ic_island_notification)
             .setContentTitle("Loreto Island activa")
-            .setContentText("Mostrando recordatorios, notificaciones y asistente Loreto")
+            .setContentText("Live Activities, recordatorios y asistente Loreto")
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setOngoing(true)
             .setSilent(true)
@@ -222,9 +231,15 @@ class DynamicIslandService : Service() {
 
         val container = object : FrameLayout(this) {
             override fun onTouchEvent(event: MotionEvent?): Boolean {
-                if (event?.action == MotionEvent.ACTION_OUTSIDE && isExpandedFlow.value) {
-                    if (!IslandStateBus.forceExpandedForCalibration.value) {
-                        collapseIsland(clearEvent = IslandStateBus.activeEvent.value !is IslandEvent.TaskReminderAlert)
+                if (event?.action == MotionEvent.ACTION_OUTSIDE &&
+                    IslandStateBus.liveState.value.mode == IslandMode.EXPANDED &&
+                    !IslandStateBus.forceExpandedForCalibration.value
+                ) {
+                    val primary = IslandStateBus.liveState.value.primaryActivity
+                    if (primary?.kind == ActivityKind.LORETO_VOICE) {
+                        voiceEngine?.cancelActiveCapture()
+                    } else {
+                        IslandStateBus.setMode(if (primary != null) IslandMode.COMPACT else IslandMode.IDLE)
                     }
                 }
                 return super.onTouchEvent(event)
@@ -241,8 +256,7 @@ class DynamicIslandService : Service() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent {
                 val settings by settingsFlow.collectAsState()
-                val expanded by isExpandedFlow.collectAsState()
-                val activeEvent by IslandStateBus.activeEvent.collectAsState()
+                val liveState by IslandStateBus.liveState.collectAsState()
                 val pendingTasks by pendingTasksFlow.collectAsState()
                 val wakeWordActive by IslandStateBus.isWakeWordListening.collectAsState()
 
@@ -255,22 +269,44 @@ class DynamicIslandService : Service() {
 
                 DynamicIslandOverlayContent(
                     settings = settings,
-                    isExpanded = expanded,
-                    activeEvent = activeEvent,
+                    liveState = liveState,
                     pendingTodayCount = todayCount,
                     nextPendingTask = nextTask,
                     isWakeWordActive = wakeWordActive,
-                    onToggleExpand = {
-                        if (isDeviceLocked()) {
-                            collapseIsland(clearEvent = false)
-                        } else {
-                            autoCollapseJob?.cancel()
-                            val nextState = !isExpandedFlow.value
-                            isExpandedFlow.value = nextState
-                            if (nextState && activeEvent is IslandEvent.None && !IslandStateBus.forceExpandedForCalibration.value) {
-                                scheduleAutoCollapse(8000L, clearEvent = false)
-                            }
+                    onTapPrimary = { item ->
+                        if (!sendPendingIntentSafely(item.contentIntent, item.packageName)) {
+                            openOwnApp()
                         }
+                        if (!item.isOngoing) {
+                            IslandStateBus.endActivity(item.id)
+                        } else {
+                            IslandStateBus.setMode(IslandMode.COMPACT)
+                        }
+                    },
+                    onPrimaryAction = { item ->
+                        val sent = sendPendingIntentSafely(item.primaryActionIntent ?: item.contentIntent, item.packageName)
+                        if (!sent || !item.isOngoing) {
+                            IslandStateBus.endActivity(item.id)
+                        } else {
+                            IslandStateBus.setMode(IslandMode.COMPACT)
+                        }
+                    },
+                    onSelectPrimary = { id ->
+                        IslandStateBus.selectPrimary(id)
+                    },
+                    onSetMode = { nextMode ->
+                        if (isDeviceLocked()) {
+                            IslandStateBus.setMode(IslandMode.IDLE)
+                        } else {
+                            IslandStateBus.setMode(nextMode)
+                        }
+                    },
+                    onDismissActivity = { id ->
+                        if (id == IslandStateBus.LORETO_ACTIVITY_ID) {
+                            voiceEngine?.cancelActiveCapture()
+                        }
+                        IslandStateBus.setForceExpandedForCalibration(false)
+                        IslandStateBus.endActivity(id)
                     },
                     onLongPressLoreto = {
                         if (!isDeviceLocked()) {
@@ -278,17 +314,13 @@ class DynamicIslandService : Service() {
                             voiceEngine?.startActiveCommandCapture()
                         }
                     },
-                    onCollapse = {
-                        voiceEngine?.cancelActiveCapture()
-                        IslandStateBus.setForceExpandedForCalibration(false)
-                        collapseIsland(clearEvent = true)
-                    },
                     onCompleteTask = { taskId ->
                         serviceScope.launch {
                             if (taskId > 0L) {
                                 app.taskRepository.setTaskCompleted(taskId, true)
                                 dismissSystemReminderNotification(taskId)
                             }
+                            IslandStateBus.endActivity("task_reminder_$taskId")
                             IslandStateBus.postQuickFeedback(
                                 title = "Tarea completada",
                                 subtitle = "¡Excelente! Marcada como lista.",
@@ -302,6 +334,7 @@ class DynamicIslandService : Service() {
                                 app.taskRepository.snoozeTask(taskId, 10)
                                 dismissSystemReminderNotification(taskId)
                             }
+                            IslandStateBus.endActivity("task_reminder_$taskId")
                             IslandStateBus.postQuickFeedback(
                                 title = "Pospuesta 10 min",
                                 subtitle = "Te avisaremos nuevamente en 10 minutos.",
@@ -309,23 +342,14 @@ class DynamicIslandService : Service() {
                             )
                         }
                     },
-                    onOpenNotification = { notif ->
-                        try {
-                            notif.contentIntent?.send()
-                        } catch (_: Exception) {
-                            packageManager.getLaunchIntentForPackage(notif.packageName)?.let { launch ->
-                                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                startActivity(launch)
-                            }
-                        }
-                        collapseIsland(clearEvent = true)
+                    onMediaControl = { item, action ->
+                        handleMediaControl(item, action)
                     },
                     onOpenApp = {
-                        val openIntent = Intent(this@DynamicIslandService, MainActivity::class.java).apply {
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                        }
-                        startActivity(openIntent)
-                        collapseIsland(clearEvent = false)
+                        openOwnApp()
+                        IslandStateBus.setMode(
+                            if (IslandStateBus.liveState.value.activities.isEmpty()) IslandMode.IDLE else IslandMode.COMPACT
+                        )
                     }
                 )
             }
@@ -348,9 +372,12 @@ class DynamicIslandService : Service() {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             x = dpToPx(initialSettings.offsetXDp)
             y = dpToPx(initialSettings.offsetYDp)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                layoutInDisplayCutoutMode =
+            layoutInDisplayCutoutMode = when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ->
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                else -> WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
             }
         }
 
@@ -365,6 +392,66 @@ class DynamicIslandService : Service() {
         }
     }
 
+    private fun handleMediaControl(item: LiveActivityItem, action: MediaControlAction) {
+        val token = item.mediaToken
+        if (token != null) {
+            try {
+                val controller = MediaController(this, token)
+                when (action) {
+                    MediaControlAction.PREVIOUS -> controller.transportControls.skipToPrevious()
+                    MediaControlAction.NEXT -> controller.transportControls.skipToNext()
+                    MediaControlAction.PLAY_PAUSE -> {
+                        if (item.isPlaying) {
+                            controller.transportControls.pause()
+                        } else {
+                            controller.transportControls.play()
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+        // Actualizar estado visual inmediato (también funciona en modo simulador)
+        if (action == MediaControlAction.PLAY_PAUSE) {
+            val nextPlaying = !item.isPlaying
+            IslandStateBus.startOrUpdateActivity(
+                item = item.copy(
+                    isPlaying = nextPlaying,
+                    badgeText = if (nextPlaying) "LIVE" else "PAUSA",
+                    shortBadge = if (nextPlaying) "♪" else "❚❚"
+                ),
+                expandAlert = true
+            )
+        }
+    }
+
+    private fun sendPendingIntentSafely(pendingIntent: PendingIntent?, fallbackPkg: String?): Boolean {
+        if (pendingIntent != null) {
+            val ok = runCatching {
+                pendingIntent.send()
+                true
+            }.getOrDefault(false)
+            if (ok) return true
+        }
+        if (!fallbackPkg.isNullOrBlank()) {
+            val launch = packageManager.getLaunchIntentForPackage(fallbackPkg)?.apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (launch != null) {
+                runCatching { startActivity(launch) }
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun openOwnApp() {
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        runCatching { startActivity(openIntent) }
+    }
+
     private fun updateWindowPosition(settings: IslandSettings) {
         val root = overlayRoot ?: return
         val params = layoutParams ?: return
@@ -376,8 +463,15 @@ class DynamicIslandService : Service() {
             try {
                 windowManager.updateViewLayout(root, params)
             } catch (_: Exception) {
-                // Ignorar si la vista ya fue removida
             }
+        }
+    }
+
+    private fun syncOverlayVisibility() {
+        val locked = isDeviceLocked()
+        overlayRoot?.visibility = if (locked) View.INVISIBLE else View.VISIBLE
+        if (locked && IslandStateBus.liveState.value.mode == IslandMode.EXPANDED) {
+            IslandStateBus.setMode(IslandMode.IDLE)
         }
     }
 
@@ -393,21 +487,13 @@ class DynamicIslandService : Service() {
         overlayLifecycleOwner = null
     }
 
-    private fun scheduleAutoCollapse(delayMillis: Long, clearEvent: Boolean) {
+    private fun scheduleAutoAction(delayMillis: Long, action: () -> Unit) {
         autoCollapseJob?.cancel()
         autoCollapseJob = serviceScope.launch {
             delay(delayMillis)
             if (!IslandStateBus.forceExpandedForCalibration.value) {
-                collapseIsland(clearEvent = clearEvent)
+                action()
             }
-        }
-    }
-
-    private fun collapseIsland(clearEvent: Boolean) {
-        autoCollapseJob?.cancel()
-        isExpandedFlow.value = false
-        if (clearEvent) {
-            IslandStateBus.clearEvent()
         }
     }
 
@@ -427,6 +513,7 @@ class DynamicIslandService : Service() {
                 )
             },
             onCommandCaptured = { command ->
+                IslandStateBus.endActivity(IslandStateBus.LORETO_ACTIVITY_ID)
                 IslandStateBus.postQuickFeedback(
                     title = "${settingsFlow.value.wakeWord} analizando...",
                     subtitle = command,
@@ -437,12 +524,10 @@ class DynamicIslandService : Service() {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
                     putExtra(MainActivity.EXTRA_OPEN_LORETO, true)
                 }
-                try {
-                    startActivity(openIntent)
-                } catch (_: Exception) {
-                }
+                runCatching { startActivity(openIntent) }
             },
             onVoiceError = { err ->
+                IslandStateBus.endActivity(IslandStateBus.LORETO_ACTIVITY_ID)
                 IslandStateBus.postQuickFeedback(
                     title = settingsFlow.value.wakeWord,
                     subtitle = err,
@@ -456,9 +541,14 @@ class DynamicIslandService : Service() {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 when (intent?.action) {
-                    Intent.ACTION_SCREEN_OFF -> voiceEngine?.onScreenStateChanged(false)
+                    Intent.ACTION_SCREEN_OFF -> {
+                        voiceEngine?.onScreenStateChanged(false)
+                        syncOverlayVisibility()
+                    }
                     Intent.ACTION_USER_PRESENT, Intent.ACTION_SCREEN_ON -> {
-                        voiceEngine?.onScreenStateChanged(!isDeviceLocked())
+                        val unlocked = !isDeviceLocked()
+                        voiceEngine?.onScreenStateChanged(unlocked)
+                        syncOverlayVisibility()
                     }
                 }
             }
@@ -474,10 +564,7 @@ class DynamicIslandService : Service() {
 
     private fun unregisterScreenStateReceiver() {
         screenReceiver?.let {
-            try {
-                unregisterReceiver(it)
-            } catch (_: Exception) {
-            }
+            runCatching { unregisterReceiver(it) }
         }
         screenReceiver = null
     }
