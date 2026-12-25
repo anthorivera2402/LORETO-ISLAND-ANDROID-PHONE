@@ -809,7 +809,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     needsUnknownSourcesPermission = true,
                     isError = false,
-                    statusMessage = "Habilita 'Instalar aplicaciones desconocidas' para Aura Island y vuelve a tocar Actualizar."
+                    statusMessage = "Habilita 'Instalar aplicaciones desconocidas' para Loreto Island y vuelve a tocar Actualizar."
                 )
             }
             updateManager.openInstallUnknownAppsSettings(context)

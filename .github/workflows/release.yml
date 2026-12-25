@@ -1,4 +1,4 @@
-name: Build & Publish Aura Island APK
+name: Build & Publish Loreto Island APK
 
 on:
   push:
@@ -88,7 +88,7 @@ jobs:
           CHANGELOG_TEXT: ${{ steps.meta.outputs.changelog }}
         run: |
           mkdir -p dist
-          APK_NAME="AuraIsland-v${{ steps.meta.outputs.version_name }}.apk"
+          APK_NAME="LoretoIsland-v${{ steps.meta.outputs.version_name }}.apk"
           cp app/build/outputs/apk/release/app-release.apk "dist/${APK_NAME}"
 
           SHA256=$(sha256sum "dist/${APK_NAME}" | awk '{print $1}')
@@ -115,10 +115,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag_name }}
-          name: "Aura Island ${{ steps.meta.outputs.tag_name }}"
+          name: "Loreto Island ${{ steps.meta.outputs.tag_name }}"
           body: ${{ steps.meta.outputs.changelog }}
           files: |
-            dist/AuraIsland-v${{ steps.meta.outputs.version_name }}.apk
+            dist/LoretoIsland-v${{ steps.meta.outputs.version_name }}.apk
             dist/version.json
 
       - name: Limpiar Keystore temporal

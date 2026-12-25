@@ -194,8 +194,8 @@ class DynamicIslandService : Service() {
 
         val notification: Notification = NotificationCompat.Builder(this, AuraIslandApp.CHANNEL_ISLAND_SERVICE)
             .setSmallIcon(R.drawable.ic_island_notification)
-            .setContentTitle("Aura Island activa")
-            .setContentText("Mostrando recordatorios y notificaciones en la Isla Dinámica")
+            .setContentTitle("Loreto Island activa")
+            .setContentText("Mostrando recordatorios, notificaciones y asistente Loreto")
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setOngoing(true)
             .setSilent(true)

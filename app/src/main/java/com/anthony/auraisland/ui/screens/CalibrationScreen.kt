@@ -266,11 +266,11 @@ fun CalibrationScreen(
                     ) {
                         Icon(Icons.Rounded.Assistant, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Elegir Aura Island como Asistente de MIUI", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Elegir Loreto Island como Asistente de MIUI", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
 
                     Text(
-                        text = "Tip tipo Siri: al elegir Aura Island como Asistente Digital, mantener presionado el botón de encendido 0.5 s (o mantener presionada la Dynamic Island en cualquier app) invoca a ${settings.wakeWord} al instante sin gastar batería extra.",
+                        text = "Tip tipo Siri: al elegir Loreto Island como Asistente Digital, mantener presionado el botón de encendido 0.5 s (o mantener presionada la Dynamic Island en cualquier app) invoca a ${settings.wakeWord} al instante sin gastar batería extra.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.5.sp

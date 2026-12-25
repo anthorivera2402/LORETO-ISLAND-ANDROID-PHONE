@@ -3,8 +3,8 @@
 Genera una llave de firma Android (release.jks) consistente para compilar local y en GitHub Actions.
 #>
 param(
-    [string]$Alias = "aura-island-release",
-    [string]$DName = "CN=Anthony, OU=AuraIsland, O=Wholefit, L=Caracas, ST=DC, C=VE"
+    [string]$Alias = "loreto-island-release",
+    [string]$DName = "CN=Anthony, OU=LoretoIsland, O=Wholefit, L=Caracas, ST=DC, C=VE"
 )
 
 $ErrorActionPreference = "Stop"

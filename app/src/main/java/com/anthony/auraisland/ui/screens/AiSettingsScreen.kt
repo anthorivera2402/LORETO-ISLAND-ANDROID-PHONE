@@ -361,7 +361,7 @@ fun AiSettingsScreen(
                         value = updateUrlDraft,
                         onValueChange = { updateUrlDraft = it },
                         label = { Text("URL HTTPS de version.json (GitHub Releases)") },
-                        placeholder = { Text("https://github.com/usuario/aura-island/releases/latest/download/version.json") },
+                        placeholder = { Text("https://github.com/anthorivera2402/LORETO-ISLAND-ANDROID-PHONE/releases/latest/download/version.json") },
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()

@@ -115,7 +115,7 @@ fun TasksScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Aura Island",
+                        text = "Loreto Island",
                         style = MaterialTheme.typography.headlineMedium
                     )
                     Text(

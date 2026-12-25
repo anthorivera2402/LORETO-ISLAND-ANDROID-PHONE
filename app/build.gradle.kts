@@ -31,7 +31,9 @@ val hasReleaseSigning = !releaseKeystorePath.isNullOrBlank() &&
 
 val resolvedVersionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull() ?: 1
 val resolvedVersionName = (project.findProperty("appVersionName") as? String)?.takeIf { it.isNotBlank() } ?: "1.0.0"
-val resolvedUpdateManifestUrl = (project.findProperty("updateManifestUrl") as? String)?.trim().orEmpty()
+val resolvedUpdateManifestUrl = (project.findProperty("updateManifestUrl") as? String)?.trim()
+    ?.takeIf { it.isNotBlank() }
+    ?: "https://github.com/anthorivera2402/LORETO-ISLAND-ANDROID-PHONE/releases/latest/download/version.json"
 
 android {
     namespace = "com.anthony.auraisland"

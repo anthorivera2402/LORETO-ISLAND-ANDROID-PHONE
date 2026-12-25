@@ -780,7 +780,7 @@ private fun ExpandedTaskSummary(
                     text = if (nextPendingTask != null) {
                         "PRÓXIMA TAREA · $pendingTodayCount HOY"
                     } else {
-                        "AURA ISLAND · AL DÍA"
+                        "LORETO ISLAND · AL DÍA"
                     },
                     color = badgeColor,
                     fontSize = 10.sp,
