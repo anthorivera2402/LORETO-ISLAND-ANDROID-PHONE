@@ -19,6 +19,9 @@
 # Room & Enums
 -keep class com.anthony.auraisland.data.model.TaskPriority { *; }
 
+# Tink / security-crypto compile-only annotations
+-dontwarn com.google.errorprone.annotations.**
+
 # Remove debug logs in release
 -assumenosideeffects class android.util.Log {
     public static int v(...);
